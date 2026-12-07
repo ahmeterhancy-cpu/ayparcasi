@@ -126,6 +126,13 @@
     .ay-fiyat {
         display: grid;
         gap: 0.3rem;
+        /* Sütuna ViewColumn'da verilen width() TEK BAŞINA TUTMUYOR: kategori
+           emici sütun (grow(), width:100%) diğerlerini min-content'e doğru
+           sıkıştırıyor. Hücre 103px'e inip boy adları 0 genişlikte kalmıştı
+           — kutular görünüyor, hangi boy olduğu görünmüyordu.
+           Tutan şey min-width; ad sütunundaki çözümün aynısı.
+           11rem = 6rem kutu + 0.45rem boşluk + adlara kalan yer. */
+        min-width: 11rem;
         /* Kutular sağa yaslı: boyu olan ve olmayan satırlarda fiyatlar aynı
            dikey çizgide dursun. Serbest bırakılınca boysuz üründe kutu tüm
            sütunu kaplıyor, listede fiyat sütunu tırtıklı görünüyordu. */

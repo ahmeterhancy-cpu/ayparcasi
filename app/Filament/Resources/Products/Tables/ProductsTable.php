@@ -91,6 +91,10 @@ class ProductsTable
                     ->label('Fiyat')
                     ->sortable()
                     ->view('filament.tables.columns.fiyat')
+                    // Buradaki width() tek başına YETMİYOR — kategori emici
+                    // sütun hücreyi min-content'e sıkıştırıp boy adlarını
+                    // sıfır genişliğe indiriyordu. Tutan min-width marka
+                    // katmanında (theme.blade.php, .ay-fiyat).
                     ->width('11rem'),
 
                 TextColumn::make('stock')
