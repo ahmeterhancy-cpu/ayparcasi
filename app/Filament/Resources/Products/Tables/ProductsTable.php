@@ -13,15 +13,20 @@ use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\TextInputColumn;
 use Filament\Tables\Columns\ToggleColumn;
+use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class ProductsTable
 {
     public static function configure(Table $table): Table
     {
         return $table
+            // Fiyat hücresi boyları satır satır bastığı için ilişki önceden
+            // yüklenmezse sayfa başına bir sorgu daha açılırdı.
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('variants'))
             ->defaultSort('position')
             ->reorderable('position')
             // Sütunu elle gizleyip gösterme kararı yenilemeden sonra da dursun.
@@ -73,18 +78,20 @@ class ProductsTable
                     ->grow()
                     ->toggleable(),
 
-                TextInputColumn::make('price')
+                // Boy seçeneği olan üründe boylar burada açık duruyor ve her
+                // birinin fiyatı yerinde düzenleniyor; boyu olmayan üründe tek
+                // bir kutu çıkıyor. İkisini de aynı hücre taşıyor, çünkü
+                // vitrinde fiyatın nereden geldiği ürüne göre değişiyor:
+                // boy varsa boylardan, yoksa ürünün kendi fiyatından.
+                //
+                // Neden TextInputColumn değil: o sütun kaydın KENDİ alanına
+                // bağlanıyor, satır başına birden çok girdi üretemiyor.
+                // Kaydetme ListProducts::fiyatKaydet() içinde.
+                ViewColumn::make('price')
                     ->label('Fiyat')
                     ->sortable()
-                    ->type('number')
-                    ->rules(['numeric', 'min:0'])
-                    // Filament satır içi girdilere sabit `min-width: 12rem`
-                    // veriyor; o taban marka katmanında kaldırılıyor (bkz.
-                    // theme.blade.php), yoksa buradaki genişlik hiç tutmuyor.
-                    // 8rem = "2400.00" + artır/azalt oku + iç boşluklar.
-                    ->width('8rem')
-                    // Boy seçeneği olan üründe fiyat boylardan gelir
-                    ->disabled(fn ($record) => (bool) $record?->has_variants),
+                    ->view('filament.tables.columns.fiyat')
+                    ->width('11rem'),
 
                 TextColumn::make('stock')
                     ->label('Stok')

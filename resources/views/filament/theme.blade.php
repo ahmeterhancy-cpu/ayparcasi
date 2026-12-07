@@ -90,8 +90,9 @@
        ---------------------------------------------------------------------- */
 
     /* min-width taban, max-width tavan: ikisi birlikte kutuyu tam 8rem'de
-       sabitliyor. Yalnız taban verilirse artan boşluk kutuyu yine şişirir. */
-    .fi-ta-cell-price .fi-ta-text-input,
+       sabitliyor. Yalnız taban verilirse artan boşluk kutuyu yine şişirir.
+       Fiyat sütunu artık Filament'in satır içi girdisini KULLANMIYOR (kendi
+       hücresi var, aşağıda .ay-fiyat); burada yalnız rozet kaldı. */
     .fi-ta-cell-badge .fi-ta-text-input {
         min-width: 8rem;
         max-width: 8rem;
@@ -109,9 +110,102 @@
         min-width: 18rem;
     }
 
-    .fi-ta-cell-price .fi-input-wrp input,
     .fi-ta-cell-badge .fi-input-wrp input {
         min-width: 0;
+    }
+
+    /* ----------------------------------------------------------------------
+       Fiyat hücresi (filament/tables/columns/fiyat.blade.php)
+
+       Boy seçeneği olan üründe her boy bir satır: solda adı, sağda fiyat
+       kutusu. Kutular aynı hizada dursun diye sabit bir sütun genişliği
+       veriliyor — adlar ("Küçük" / "Büyük") farklı uzunlukta olduğu için
+       akışa bırakılırsa kutular kayıyor ve sütun tırtıklı görünüyor.
+       ---------------------------------------------------------------------- */
+
+    .ay-fiyat {
+        display: grid;
+        gap: 0.3rem;
+        /* Kutular sağa yaslı: boyu olan ve olmayan satırlarda fiyatlar aynı
+           dikey çizgide dursun. Serbest bırakılınca boysuz üründe kutu tüm
+           sütunu kaplıyor, listede fiyat sütunu tırtıklı görünüyordu. */
+        justify-items: end;
+    }
+
+    /* Kutu + uyarı işareti. İşaret kutunun AKIŞINDA değil üstünde duruyor;
+       yoksa uyarısı olan satırın kutusu daralıp hizayı bozardı. */
+    .ay-fiyat__tek {
+        position: relative;
+        display: block;
+        width: 6rem;
+    }
+
+    .ay-fiyat__uyari {
+        position: absolute;
+        top: -0.3rem;
+        right: -0.3rem;
+        display: grid;
+        place-items: center;
+        width: 1rem;
+        height: 1rem;
+        border-radius: 999px;
+        background-color: var(--sun);
+        color: #3f2405;
+        font-size: 0.65rem;
+        font-weight: 700;
+        line-height: 1;
+        cursor: help;
+    }
+
+    .ay-fiyat__boy {
+        display: grid;
+        width: 100%;
+        grid-template-columns: minmax(0, 1fr) 6rem;
+        align-items: center;
+        gap: 0.45rem;
+        cursor: text;
+    }
+
+    .ay-fiyat__ad {
+        font-size: 0.78rem;
+        line-height: 1.2;
+        color: var(--ay-ink-3);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* Satışta olmayan boy: fiyatı hâlâ düzenlenebilir (sezon başında
+       fiyatları girip sonra açmak isteniyor), ama adından belli olsun. */
+    .ay-fiyat__boy--pasif .ay-fiyat__ad {
+        text-decoration: line-through;
+        opacity: 0.65;
+    }
+
+    .ay-fiyat__kutu {
+        width: 100%;
+        min-width: 0;
+        padding: 0.3rem 0.45rem;
+        border: 1px solid var(--ay-line);
+        border-radius: 0.5rem;
+        background-color: transparent;
+        color: inherit;
+        font-size: 0.85rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .ay-fiyat__kutu:focus {
+        outline: 2px solid var(--turq);
+        outline-offset: -1px;
+        border-color: transparent;
+    }
+
+    .dark .ay-fiyat__ad {
+        color: rgba(255, 255, 255, 0.55);
+    }
+
+    .dark .ay-fiyat__kutu {
+        border-color: rgba(255, 255, 255, 0.16);
     }
 
     /* ----------------------------------------------------------------------

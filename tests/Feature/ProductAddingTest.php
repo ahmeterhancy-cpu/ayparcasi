@@ -237,7 +237,11 @@ class ProductAddingTest extends TestCase
         $list->call('updateTableColumnState', 'name', (string) $draft->id, 'Papatya demeti 42');
         $this->assertSame('papatya-demeti-42', $draft->refresh()->slug);
 
-        $list->call('updateTableColumnState', 'price', (string) $draft->id, '1750');
+        // Fiyat sütunu artık Filament'in satır içi girdisi değil, kendi
+        // hücresi (boylu ürünlerde boy başına kutu açıyor) — bu yüzden
+        // updateTableColumnState yerine fiyatKaydet çağrılıyor.
+        // Ayrıntılı kapsam VariantPriceTest'te.
+        $list->call('fiyatKaydet', 'urun', $draft->id, '1750');
         $this->assertSame('1750.00', $draft->refresh()->price);
 
         // Yayına alınmış ürünün adresi artık sabit — bağlantılar kırılmasın

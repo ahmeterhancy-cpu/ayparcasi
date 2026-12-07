@@ -3,7 +3,9 @@
 namespace App\Filament\Resources\Products\Pages;
 
 use App\Filament\Resources\Products\ProductResource;
+use App\Models\Product;
 use App\Models\ProductTemplate;
+use App\Models\ProductVariant;
 use App\Services\BulkPhotoDrafts;
 use App\Services\ProductCsv;
 use Filament\Actions\Action;
@@ -19,6 +21,51 @@ use Filament\Resources\Pages\ListRecords;
 class ListProducts extends ListRecords
 {
     protected static string $resource = ProductResource::class;
+
+    /**
+     * Fiyat hücresindeki kutulardan çağrılır (bkz.
+     * resources/views/filament/tables/columns/fiyat.blade.php).
+     *
+     * Kabul edilen fiyatı GERİ DÖNDÜRÜYOR; kutu kendi değerini bununla
+     * değiştiriyor. Reddedilen bir giriş böylece ekranda asılı kalmıyor,
+     * kullanıcı kaydedilmemiş bir rakama bakıp kaydoldu sanmıyor.
+     *
+     * @param  'urun'|'boy'  $tur
+     */
+    public function fiyatKaydet(string $tur, int $id, ?string $deger): string
+    {
+        $kayit = $tur === 'boy'
+            ? ProductVariant::find($id)
+            : Product::find($id);
+
+        if (! $kayit) {
+            return '';
+        }
+
+        $temiz = trim((string) $deger);
+
+        // Zaten sayıysa DOKUNULMUYOR. Kutu type="number" olduğu için normal
+        // hâlde "3700.00" geliyor; nokta ondalık ayracı. Yalnız sayı olarak
+        // okunamayan bir giriş Türkçe yazım sayılıp ("2.400,50") çevriliyor,
+        // yoksa binlik ayracını atma adımı "3700.00"ı 370000 yapardı.
+        if (! is_numeric($temiz)) {
+            $temiz = str_replace(',', '.', str_replace('.', '', $temiz));
+        }
+
+        if ($temiz === '' || ! is_numeric($temiz) || (float) $temiz < 0) {
+            Notification::make()
+                ->title('Fiyat kaydedilmedi')
+                ->body('Fiyat 0 ya da daha büyük bir sayı olmalı. Eski fiyat geri yüklendi.')
+                ->danger()
+                ->send();
+
+            return (string) $kayit->price;
+        }
+
+        $kayit->update(['price' => round((float) $temiz, 2)]);
+
+        return (string) $kayit->refresh()->price;
+    }
 
     protected function getHeaderActions(): array
     {
