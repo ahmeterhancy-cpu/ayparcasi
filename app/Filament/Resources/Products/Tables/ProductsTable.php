@@ -4,11 +4,18 @@ namespace App\Filament\Resources\Products\Tables;
 
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
+use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\TextInputColumn;
@@ -189,6 +196,102 @@ class ProductsTable
                 // `relationship()` yerine `options()` + elle `sync()`: eylem
                 // formlarında ilişki kaydetme otomatik çalışmıyor, yalnız
                 // doldurma çalışıyor. Yükleme `fillForm` ile.
+                // Boy seçenekleri — ürünü açmadan.
+                //
+                // Aynı iş ürün sayfasındaki VariantsRelationManager'da da var;
+                // ikisi de Product::syncVariants()'a yazıyor ki kurallar
+                // (tek varsayılan, sıra, silinen boylar) tek yerde dursun.
+                //
+                // Etiket boy sayısını taşıyor: boyu olmayan üründe "Boy ekle"
+                // yazıyor. Sabit bir etiket olsaydı boy EKLEYEBİLECEĞİNİZ
+                // hiç anlaşılmazdı — zaten eksik olan da buydu.
+                Action::make('boylar')
+                    ->label(fn (Product $record): string => $record->variants->isEmpty()
+                        ? 'Boy ekle'
+                        : 'Boylar ('.$record->variants->count().')')
+                    ->icon('heroicon-m-queue-list')
+                    ->modalHeading('Boy seçenekleri')
+                    ->modalDescription('Boy eklediğinizde vitrindeki fiyat ürünün kendi fiyatından DEĞİL, boylardan gelir. Boyların hepsini silerseniz ürün yine tek fiyatla satılır.')
+                    ->modalSubmitActionLabel('Kaydet')
+                    ->modalWidth(Width::FiveExtraLarge)
+                    ->fillForm(fn (Product $record): array => [
+                        'variants' => $record->variants
+                            ->map(fn (ProductVariant $v): array => [
+                                'id' => $v->id,
+                                'name' => $v->name,
+                                'description' => $v->description,
+                                'price' => $v->price,
+                                'stock' => $v->stock,
+                                'is_active' => $v->is_active,
+                                'is_default' => $v->is_default,
+                            ])
+                            ->all(),
+                    ])
+                    ->schema([
+                        Repeater::make('variants')
+                            ->label('Boylar')
+                            ->addActionLabel('Boy ekle')
+                            ->reorderable()
+                            ->defaultItems(0)
+                            ->columns(12)
+                            ->itemLabel(fn (array $state): ?string => $state['name'] ?? null)
+                            ->schema([
+                                // Mevcut boy yeniden oluşturulmasın diye
+                                // kimlik taşınıyor.
+                                Hidden::make('id'),
+
+                                TextInput::make('name')
+                                    ->label('Boy')
+                                    ->placeholder('Küçük')
+                                    ->required()
+                                    ->maxLength(60)
+                                    ->columnSpan(3),
+
+                                TextInput::make('description')
+                                    ->label('Açıklama')
+                                    ->placeholder('9 dal')
+                                    ->maxLength(120)
+                                    ->columnSpan(3),
+
+                                TextInput::make('price')
+                                    ->label('Fiyat')
+                                    ->numeric()
+                                    ->minValue(0)
+                                    ->required()
+                                    ->suffix('TL')
+                                    ->columnSpan(2),
+
+                                TextInput::make('stock')
+                                    ->label('Stok')
+                                    ->numeric()
+                                    ->minValue(0)
+                                    ->default(0)
+                                    ->required()
+                                    ->columnSpan(2),
+
+                                Toggle::make('is_active')
+                                    ->label('Satışta')
+                                    ->default(true)
+                                    ->inline(false)
+                                    ->columnSpan(1),
+
+                                Toggle::make('is_default')
+                                    ->label('Varsayılan')
+                                    ->inline(false)
+                                    ->columnSpan(1),
+                            ]),
+                    ])
+                    ->action(function (Product $record, array $data): void {
+                        $record->syncVariants($data['variants'] ?? []);
+
+                        Notification::make()
+                            ->title($record->variants->isEmpty()
+                                ? 'Boylar kaldırıldı — ürün tek fiyatla satılıyor'
+                                : $record->variants->count().' boy kaydedildi')
+                            ->success()
+                            ->send();
+                    }),
+
                 Action::make('kategoriler')
                     ->label('Kategoriler')
                     ->modalHeading('Kategorileri düzenle')

@@ -218,6 +218,87 @@ class Product extends Model
         return $this->compare_at_price ? (float) $this->compare_at_price : null;
     }
 
+    /**
+     * Boy seçeneklerini formdan gelen satırlarla eşitler.
+     *
+     * Ürün listesindeki "Boylar" penceresi ve ürün sayfasındaki ilişki
+     * yöneticisi aynı veriyi yazdığı için kurallar burada toplandı.
+     *
+     * Formda OLMAYAN boy silinir. Sipariş geçmişi bundan etkilenmiyor:
+     * order_items boyun KİMLİĞİNİ değil ADINI kopyalıyor (variant_name),
+     * yani eski siparişler yine doğru boyu gösteriyor.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     */
+    public function syncVariants(array $rows): void
+    {
+        // Adı boş satır kullanıcının doldurmadığı satırdır; sessizce atlanır.
+        $rows = array_values(array_filter(
+            $rows,
+            fn ($row) => filled($row['name'] ?? null),
+        ));
+
+        $kept = [];
+        $defaultIndex = null;
+        $firstActive = null;
+
+        foreach ($rows as $i => $row) {
+            $isActive = (bool) ($row['is_active'] ?? true);
+
+            if (($row['is_default'] ?? false) && $defaultIndex === null) {
+                $defaultIndex = $i;
+            }
+
+            if ($isActive && $firstActive === null) {
+                $firstActive = $i;
+            }
+
+            $data = [
+                'name' => trim((string) $row['name']),
+                'description' => filled($row['description'] ?? null)
+                    ? trim((string) $row['description'])
+                    : null,
+                'price' => round((float) ($row['price'] ?? 0), 2),
+                'stock' => max(0, (int) ($row['stock'] ?? 0)),
+                'is_active' => $isActive,
+                // Varsayılan aşağıda TEK seferde işaretleniyor.
+                'is_default' => false,
+                // Sıra formdaki sıradan geliyor; vitrinde boylar böyle dizilir.
+                'position' => $i,
+            ];
+
+            $variant = filled($row['id'] ?? null)
+                ? $this->variants()->whereKey($row['id'])->first()
+                : null;
+
+            if ($variant) {
+                $variant->update($data);
+            } else {
+                $variant = $this->variants()->create($data);
+            }
+
+            $kept[] = $variant->id;
+        }
+
+        $this->variants()->whereNotIn('id', $kept ?: [0])->delete();
+
+        /*
+         * Tam olarak BİR varsayılan olmalı. Müşteri boy seçmeden sepete
+         * eklediğinde CartController önce varsayılanı arıyor; hiçbiri
+         * işaretli değilse en ucuz aktif boya düşüyor. Bu yüzden kullanıcı
+         * işaretlemediyse ilk satışta olan boyu varsayılan yapıyoruz —
+         * seçim rastgele kalmasın.
+         */
+        if ($kept) {
+            $chosen = $kept[$defaultIndex ?? $firstActive ?? 0];
+
+            $this->variants()->update(['is_default' => false]);
+            $this->variants()->whereKey($chosen)->update(['is_default' => true]);
+        }
+
+        $this->unsetRelation('variants');
+    }
+
     public function getHasVariantsAttribute(): bool
     {
         return $this->variants()->where('is_active', true)->exists();

@@ -6,7 +6,9 @@ use App\Filament\Resources\Products\Pages\ListProducts;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -101,6 +103,200 @@ class VariantPriceTest extends TestCase
         $this->variant($product, 'Küçük', 2200, ['compare_at_price' => 2600]);
 
         $this->page()->assertDontSeeHtml('ay-fiyat__uyari');
+    }
+
+    // -- listeden boy ekleme / duzenleme ---------------------------------
+
+    public function test_boyu_olmayan_urune_listeden_boy_eklenir(): void
+    {
+        $product = $this->product(['price' => 2000]);
+
+        $this->page()->callAction(
+            TestAction::make('boylar')->table($product),
+            ['variants' => [
+                ['name' => 'Küçük', 'description' => '9 dal', 'price' => 1450, 'stock' => 5, 'is_active' => true, 'is_default' => false],
+                ['name' => 'Büyük', 'description' => '25 dal', 'price' => 2950, 'stock' => 2, 'is_active' => true, 'is_default' => true],
+            ]],
+        )->assertHasNoActionErrors();
+
+        $variants = $product->refresh()->variants;
+
+        $this->assertCount(2, $variants);
+        $this->assertSame(['Küçük', 'Büyük'], $variants->pluck('name')->all());
+        $this->assertSame('1450.00', $variants[0]->price);
+        $this->assertSame(5, $variants[0]->stock);
+        $this->assertSame('9 dal', $variants[0]->description);
+
+        // Sıra formdaki sıradan gelir — vitrinde boylar böyle dizilir
+        $this->assertSame([0, 1], $variants->pluck('position')->all());
+
+        // Ürün artık boylu sayılır; vitrin fiyatı en ucuz boydan gelir
+        $this->assertTrue($product->has_variants);
+        $this->assertSame(1450.0, $product->display_price);
+    }
+
+    public function test_eklenen_boylar_listede_gorunur(): void
+    {
+        $product = $this->product();
+
+        $this->page()->callAction(
+            TestAction::make('boylar')->table($product),
+            ['variants' => [
+                ['name' => 'Orta', 'price' => 2100, 'stock' => 3, 'is_active' => true, 'is_default' => true],
+            ]],
+        )->assertHasNoActionErrors();
+
+        $variant = $product->refresh()->variants->first();
+
+        $this->page()
+            ->assertSee('Orta')
+            ->assertSeeHtml("fiyatKaydet('boy', ".$variant->id);
+    }
+
+    public function test_varsayilan_isaretlenmediyse_ilk_satistaki_boy_secilir(): void
+    {
+        $product = $this->product();
+
+        // Müşteri boy seçmeden sepete eklediğinde CartController varsayılanı
+        // arıyor; hiçbiri işaretli değilse seçim rastgeleye kalırdı.
+        $this->page()->callAction(
+            TestAction::make('boylar')->table($product),
+            ['variants' => [
+                ['name' => 'Küçük', 'price' => 1450, 'stock' => 0, 'is_active' => false, 'is_default' => false],
+                ['name' => 'Orta', 'price' => 2100, 'stock' => 3, 'is_active' => true, 'is_default' => false],
+                ['name' => 'Büyük', 'price' => 2950, 'stock' => 1, 'is_active' => true, 'is_default' => false],
+            ]],
+        )->assertHasNoActionErrors();
+
+        $variants = $product->refresh()->variants;
+
+        $this->assertSame('Orta', $variants->firstWhere('is_default', true)->name);
+        $this->assertSame(1, $variants->where('is_default', true)->count());
+    }
+
+    public function test_birden_fazla_varsayilan_isaretlenemez(): void
+    {
+        $product = $this->product();
+
+        $this->page()->callAction(
+            TestAction::make('boylar')->table($product),
+            ['variants' => [
+                ['name' => 'Küçük', 'price' => 1450, 'stock' => 1, 'is_active' => true, 'is_default' => true],
+                ['name' => 'Büyük', 'price' => 2950, 'stock' => 1, 'is_active' => true, 'is_default' => true],
+            ]],
+        )->assertHasNoActionErrors();
+
+        $variants = $product->refresh()->variants;
+
+        $this->assertSame(1, $variants->where('is_default', true)->count());
+        $this->assertSame('Küçük', $variants->firstWhere('is_default', true)->name);
+    }
+
+    public function test_mevcut_boy_yeniden_olusturulmaz_guncellenir(): void
+    {
+        $product = $this->product();
+        $variant = $this->variant($product, 'Orta', 2100);
+
+        $this->page()->callAction(
+            TestAction::make('boylar')->table($product),
+            ['variants' => [
+                ['id' => $variant->id, 'name' => 'Orta boy', 'price' => 2250, 'stock' => 7, 'is_active' => true, 'is_default' => true],
+            ]],
+        )->assertHasNoActionErrors();
+
+        $product->refresh();
+
+        // Aynı satır güncellendi — yeni kayıt açılmadı
+        $this->assertCount(1, $product->variants);
+        $this->assertSame($variant->id, $product->variants->first()->id);
+        $this->assertSame('Orta boy', $product->variants->first()->name);
+        $this->assertSame('2250.00', $product->variants->first()->price);
+    }
+
+    public function test_formdan_cikarilan_boy_silinir(): void
+    {
+        $product = $this->product();
+        $kalan = $this->variant($product, 'Küçük', 1450);
+        $silinecek = $this->variant($product, 'Büyük', 2950);
+
+        $this->page()->callAction(
+            TestAction::make('boylar')->table($product),
+            ['variants' => [
+                ['id' => $kalan->id, 'name' => 'Küçük', 'price' => 1450, 'stock' => 1, 'is_active' => true, 'is_default' => true],
+            ]],
+        )->assertHasNoActionErrors();
+
+        $this->assertCount(1, $product->refresh()->variants);
+        $this->assertDatabaseMissing('product_variants', ['id' => $silinecek->id]);
+    }
+
+    public function test_tum_boylar_silinince_urun_kendi_fiyatina_doner(): void
+    {
+        $product = $this->product(['price' => 2000]);
+        $this->variant($product, 'Küçük', 1450);
+
+        $this->page()->callAction(
+            TestAction::make('boylar')->table($product),
+            ['variants' => []],
+        )->assertHasNoActionErrors();
+
+        $product->refresh();
+
+        $this->assertCount(0, $product->variants);
+        $this->assertFalse($product->has_variants);
+        $this->assertSame(2000.0, $product->display_price);
+    }
+
+    public function test_adi_bos_satir_formda_reddedilir(): void
+    {
+        $product = $this->product();
+
+        // Form boş adı sessizce ATMIYOR, uyarı veriyor: kullanıcı yarım
+        // bıraktığı satırı görmeden kaydetti sanmasın.
+        $this->page()->callAction(
+            TestAction::make('boylar')->table($product),
+            ['variants' => [
+                ['name' => 'Küçük', 'price' => 1450, 'stock' => 1, 'is_active' => true, 'is_default' => true],
+                ['name' => '', 'price' => 0, 'stock' => 0, 'is_active' => true, 'is_default' => false],
+            ]],
+        )->assertHasActionErrors();
+
+        $this->assertCount(0, $product->refresh()->variants);
+    }
+
+    public function test_sync_adi_bos_satiri_atlar(): void
+    {
+        $product = $this->product();
+
+        // Formun ötesinde bir güvenlik ağı: syncVariants doğrudan
+        // çağrıldığında (ilişki yöneticisi, ileride içe aktarma) adsız
+        // satır boy olarak kaydedilmemeli.
+        $product->syncVariants([
+            ['name' => 'Küçük', 'price' => 1450, 'stock' => 1, 'is_active' => true],
+            ['name' => '   ', 'price' => 999, 'stock' => 0, 'is_active' => true],
+        ]);
+
+        $this->assertCount(1, $product->refresh()->variants);
+        $this->assertSame('Küçük', $product->variants->first()->name);
+    }
+
+    public function test_boy_silmek_siparis_gecmisini_bozmaz(): void
+    {
+        $product = $this->product();
+        $variant = $this->variant($product, 'Büyük', 2950);
+
+        // order_items boyun KİMLİĞİNİ değil ADINI saklıyor; boy silinse de
+        // eski sipariş hangi boyun satıldığını göstermeye devam etmeli.
+        $this->page()->callAction(
+            TestAction::make('boylar')->table($product),
+            ['variants' => []],
+        )->assertHasNoActionErrors();
+
+        $this->assertDatabaseMissing('product_variants', ['id' => $variant->id]);
+        $this->assertTrue(
+            Schema::hasColumn('order_items', 'variant_name'),
+            'order_items.variant_name yoksa boy silmek sipariş geçmişini bozar',
+        );
     }
 
     // -- kaydetme --------------------------------------------------------
