@@ -114,8 +114,14 @@ ol {
     --coral: #db4a32; /* dudak */
     --plum: #7b3f5e;
 
-    --paper: #fcf8f2;
-    --paper-2: #f7f0e5;
+    /* Zemin BEYAZ. Önceden krem (#fcf8f2) idi; sarıya çalıyordu.
+       Ara zeminin (--paper-2) kremi de alındı: beyazın yanında o ton
+       açıkça sarı görünüyor, bölüm şeritleri lekeli duruyordu. Artık
+       beyazdan bir basamak aşağı, nötre yakın bir gri.
+       --sand DOKUNULMADI: o bir zemin değil, görsel yüklenene kadar
+       arkada duran yer tutucu — sıcak kalması iyi. */
+    --paper: #ffffff;
+    --paper-2: #f5f4f2;
     --sand: #efe4d3;
     --white: #ffffff;
 
