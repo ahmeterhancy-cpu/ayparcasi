@@ -113,12 +113,19 @@ class AdminPanelProvider extends PanelProvider
                     900 => '#48283a',
                     950 => '#28131f',
                 ],
-                // Sıcak nötr — vitrinin krem kâğıdıyla aynı ailede
+                /*
+                 * Açık uç NÖTR: panel sayfa zemini buradan (50) geliyor ve
+                 * eski krem tonları vitrin beyazlayınca sarı duruyordu.
+                 * Tam beyaz yapılmadı — Filament beyaz kartları bu zeminin
+                 * üstüne koyuyor, zemin de beyaz olursa kartlar düzleşir.
+                 * Koyu uç (400+) metin rengi; oradaki sıcaklık göze
+                 * çarpmıyor, markayı taşıdığı için bırakıldı.
+                 */
                 'gray' => [
-                    50 => '#faf9f6',
-                    100 => '#f3f1eb',
-                    200 => '#e7e2d9',
-                    300 => '#d4cdc0',
+                    50 => '#fafafa',
+                    100 => '#f4f4f3',
+                    200 => '#e7e6e4',
+                    300 => '#d3d1ce',
                     400 => '#a8a094',
                     500 => '#7c7469',
                     600 => '#625b52',

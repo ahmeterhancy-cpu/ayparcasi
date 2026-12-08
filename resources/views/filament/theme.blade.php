@@ -13,7 +13,8 @@
         --sea: #16697f;
         --turq: #4cbfc4;
         --sun: #f4b02a;
-        --paper: #fcf8f2;
+        /* Vitrinle aynı: zemin beyaz. Önce krem (#fcf8f2) idi. */
+        --paper: #ffffff;
 
         /* Panele özel, yalnız burada kullanılanlar.
            Vitrindeki --ink-3 (#5d7c83) kart zemininde AA'yı geçmiyordu (4.42),
@@ -237,7 +238,10 @@
 
     /* Kart */
     .fi-simple-main {
-        background-color: #fffdfa !important;
+        /* Kart da beyaz; sıcak kırık beyaz (#fffdfa) zemin beyazlayınca
+           sararmış kâğıt gibi duruyordu. Zeminden ayrılmayı kenarlık ve
+           gölge sağlıyor, ayrıca arkada köşe ışımaları var. */
+        background-color: #ffffff !important;
         border: 1px solid var(--ay-line);
         border-radius: 18px !important;
         padding: clamp(1.75rem, 4vw, 2.75rem) !important;
