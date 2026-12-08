@@ -24,17 +24,23 @@
 # reddediyor; cPanel deploy'u anında düşürüyor ve "Last Deployed" son
 # başarılı commit'te donuyor. Bu yüzden echo metinlerinde `=` var.
 #
-# `public_html/storage` sembolik bağ adımı da kalktı: bu sunucu sembolik
-# bağları takip etmiyor, görseller gerçek klasörden geliyor
-# (.env'deki FILESYSTEM_PUBLIC_ROOT). Adım zaten her seferinde
-# sessizce başarısız oluyordu.
+# NEDEN BU ADIMLAR KALKTI (2026-12-08):
+# cPanel bir görev SIFIRDAN FARKLI çıkarsa deploy'u orada bırakıyor ve
+# "Last Deployed"ı güncellemiyor. Sembolik bağ adımı tam bunu yapıyordu:
+# `public_html/storage` gerçek bir KLASÖR olduğu için `test -L` başarısız,
+# ardından çalışan `ln -s` de "Dosya zaten mevcut" deyip 1 dönüyordu.
+# Sonuç: 12 Ağustos'tan 8 Aralık'a kadar HER deploy 5. adımda öldü.
+# Dosyalar kopyalanıyordu (1-4. adımlar) ama artisan adımları hiç
+# çalışmadığı için site YENİ dosyalarla ESKİ yol önbelleğini servis etti
+# -- teşhisi zorlaştıran da buydu.
 #
-# COMPOSER ADIMI KALDIRILDI (2026-12-08). `vendor/` zaten depoda ve ilk
-# adımda kopyalanıyor; `composer install` hem gereksizdi hem de deploy'un
-# tek SİNıRSIZ adımıydı. 8 Aralık'ta deploy tam oradan öteye geçmedi:
-# dosyalar kopyalandı ama artisan adımları HİÇ çalışmadı, site yeni
-# dosyalarla eski önbelleklenmiş yolları servis etti. Bağımlılık
-# değişirse DEPLOY.md 2-E'deki sıra izlenir.
+# Sembolik bağ zaten gereksizdi: bu sunucu sembolik bağları takip
+# etmiyor, görseller .env'deki FILESYSTEM_PUBLIC_ROOT ile gerçek
+# klasörden geliyor.
+#
+# `composer install` adımı da kalktı: sunucuda composer YOK (günlük
+# `composer=` boş yazıyor) ve `vendor/` zaten depoda, ilk adımda
+# kopyalanıyor. Bağımlılık değişirse DEPLOY.md 2-E'deki sıra izlenir.
 #
 # ÖNBELLEK TEMİZLİĞİ ÖNE ALINDI: artık göçten ve optimize'dan ÖNCE
 # çalışıyor. Sondaki bir adım takılırsa site en azından önbelleksiz ama

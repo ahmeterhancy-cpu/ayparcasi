@@ -331,6 +331,7 @@ Kod hazır; kapatılması gereken içerik eksikleri:
 | `Access denied ... @'127.0.0.1'` | `DB_HOST=127.0.0.1` yazılmış; cPanel yetkiyi `@localhost` verir → `DB_HOST=localhost` |
 | Görseller 404, URL doğru | `public_html/storage` sembolik bağı sunucuda takip edilmiyor → gerçek klasör yapın + `FILESYSTEM_PUBLIC_ROOT` |
 | `.env` değişikliği hiç okunmuyor | Config önbellekte; `env()` config dosyaları DIŞINDA null döner → değeri `config/` altına taşıyın |
+| **Deploy "in progress"da kalıyor, "Last Deployed" eski commit'te donuyor** | Bir görev SIFIRDAN FARKLI çıkmıştır; cPanel deploy'u orada bırakır. `~/deploy-son.log` son hangi `--- n/6 ---` başlığında kesildiyse hata o adımdadır. **Belirti aldatıcı:** dosya kopyalama adımları geçmiş olabilir, yani site YENİ dosyalarla ESKİ önbelleği servis eder. Her görevin sonuna `|| true` koymak çözüm değil -- gerçek hatayı da gizler; önce günlüğe bakın. (12 Ağu - 8 Ara 2026 arası tüm deploy'lar `ln -s` yüzünden böyle düştü.) |
 | Deploy "başarılı" ama hiçbir şey değişmiyor | `.cpanel.yml` geçersiz YAML olabilir (metinlerde `iki nokta + boşluk`); cPanel son BAŞARILI commit'i göstermeye devam eder |
 | `require a PHP version >= 8.4` | `vendor` başka PHP sürümüyle kurulmuş → `composer.json` içindeki `config.platform.php` sunucununkiyle aynı olmalı |
 | Panel açılmıyor | `filament:optimize` sonrası → `php artisan filament:optimize-clear` |
